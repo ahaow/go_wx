@@ -33,6 +33,7 @@ type UserService interface {
 	Register(ctx context.Context, input CreateUserInput) (*response.UserResponse, error)
 	Login(ctx context.Context, input LoginInput) (string, error)
 	GetByID(ctx context.Context, id uint64) (*response.UserResponse, error)
+	GetByPhone(ctx context.Context, phone string) (*response.UserResponse, error)
 }
 
 type userService struct {
@@ -112,6 +113,20 @@ func (s *userService) Login(ctx context.Context, input LoginInput) (string, erro
 // 后面做好友资料页、聊天用户信息时会用到。
 func (s *userService) GetByID(ctx context.Context, id uint64) (*response.UserResponse, error) {
 	user, err := s.userRepo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, fmt.Errorf("user: %w", ErrNotFound)
+	}
+
+	return response.ToUserResponse(user), nil
+}
+
+// GetByPhone 根据手机号获取用户信息。
+// 后面做“输入手机号搜索用户并添加好友”时会用到。
+func (s *userService) GetByPhone(ctx context.Context, phone string) (*response.UserResponse, error) {
+	user, err := s.userRepo.FindByPhone(ctx, phone)
 	if err != nil {
 		return nil, err
 	}

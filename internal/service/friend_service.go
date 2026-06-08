@@ -50,6 +50,14 @@ func (s *friendService) CreateRequest(ctx context.Context, input CreateFriendReq
 	}
 
 	// 先确认目标用户存在，否则不能发起申请。
+	fromUser, err := s.userRepo.FindByID(ctx, input.FromUserID)
+	if err != nil {
+		return nil, err
+	}
+	if fromUser == nil {
+		return nil, fmt.Errorf("user: %w", ErrNotFound)
+	}
+
 	toUser, err := s.userRepo.FindByID(ctx, input.ToUserID)
 	if err != nil {
 		return nil, err
@@ -89,24 +97,22 @@ func (s *friendService) CreateRequest(ctx context.Context, input CreateFriendReq
 		return nil, err
 	}
 
-	return response.ToFriendRequestResponse(item), nil
+	return &response.FriendRequestResponse{
+		ID:             item.ID,
+		FromUserID:     item.FromUserID,
+		FromUserName:   fromUser.Nickname,
+		FromUserAvatar: fromUser.AvatarURL,
+		ToUserID:       item.ToUserID,
+		ToUserName:     toUser.Nickname,
+		Message:        item.Message,
+		Status:         item.Status,
+	}, nil
 
 }
 
 // ListReceivedRequests 查询我收到的好友申请。
 func (s *friendService) ListReceivedRequests(ctx context.Context, userID uint64) ([]response.FriendRequestResponse, error) {
-	items, err := s.friendRepo.ListReceivedRequests(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-
-	// model 是数据库结构，response 是给前端的结构。
-	// 这里做一次转换，避免把数据库字段直接暴露给 Flutter。
-	result := make([]response.FriendRequestResponse, 0, len(items))
-	for i := range items {
-		result = append(result, *response.ToFriendRequestResponse(&items[i]))
-	}
-	return result, nil
+	return s.friendRepo.ListReceivedRequests(ctx, userID)
 }
 
 // AcceptRequest 同意好友申请。

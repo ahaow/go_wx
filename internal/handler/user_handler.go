@@ -31,6 +31,7 @@ func (h *UserHandler) RegisterRoutes(group *gin.RouterGroup, auth gin.HandlerFun
 
 	users := group.Group("/users")
 	users.GET("/info", auth, h.GetInfo)
+	users.GET("/phone/:phone", h.GetByPhone)
 	users.GET("/:id", h.GetByID)
 }
 
@@ -102,6 +103,28 @@ func (h *UserHandler) GetInfo(c *gin.Context) {
 	}
 
 	user, err := h.userService.GetByID(c.Request.Context(), userID)
+	if errors.Is(err, service.ErrNotFound) {
+		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "用户不存在")
+		return
+	}
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "查询用户失败")
+		return
+	}
+
+	response.Success(c, user)
+}
+
+// GetByPhone 处理 GET /api/v1/users/phone/:phone。
+// 根据手机号查询用户信息，常用于搜索用户后发起好友申请。
+func (h *UserHandler) GetByPhone(c *gin.Context) {
+	phone := c.Param("phone")
+	if phone == "" {
+		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "手机号不能为空")
+		return
+	}
+
+	user, err := h.userService.GetByPhone(c.Request.Context(), phone)
 	if errors.Is(err, service.ErrNotFound) {
 		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "用户不存在")
 		return

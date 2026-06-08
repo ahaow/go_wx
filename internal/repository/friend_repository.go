@@ -15,7 +15,7 @@ type FriendRepository interface {
 	CreateRequest(ctx context.Context, item *model.FriendRequest) error
 	FindPendingRequest(ctx context.Context, fromUserID, toUserID uint64) (*model.FriendRequest, error)
 	FindRequestByID(ctx context.Context, id uint64) (*model.FriendRequest, error)
-	ListReceivedRequests(ctx context.Context, userID uint64) ([]model.FriendRequest, error)
+	ListReceivedRequests(ctx context.Context, userID uint64) ([]response.FriendRequestResponse, error)
 	IsFriend(ctx context.Context, userID, friendID uint64) (bool, error)
 	AcceptRequest(ctx context.Context, item *model.FriendRequest) error
 	RejectRequest(ctx context.Context, id uint64) error
@@ -102,14 +102,24 @@ func (r *friendRepository) FindRequestByID(ctx context.Context, id uint64) (*mod
 // ListReceivedRequests 查询当前用户收到的好友申请。
 // 这里查全部状态，前端可以展示“待处理/已同意/已拒绝”的历史记录。
 // 如果第一版只想展示待处理申请，可以在 SQL 里追加 AND status = 1。
-func (r *friendRepository) ListReceivedRequests(ctx context.Context, userID uint64) ([]model.FriendRequest, error) {
-	items := make([]model.FriendRequest, 0)
+func (r *friendRepository) ListReceivedRequests(ctx context.Context, userID uint64) ([]response.FriendRequestResponse, error) {
+	items := make([]response.FriendRequestResponse, 0)
 
 	query := `
-		SELECT id, from_user_id, to_user_id, message, status, created_at, updated_at
-		FROM friend_requests
-		WHERE to_user_id = ?
-		ORDER BY id DESC
+		SELECT
+			fr.id,
+			fr.from_user_id,
+			from_user.nickname AS from_user_name,
+			from_user.avatar_url AS from_user_avatar,
+			fr.to_user_id,
+			to_user.nickname AS to_user_name,
+			fr.message,
+			fr.status
+		FROM friend_requests fr
+		JOIN users from_user ON from_user.id = fr.from_user_id
+		JOIN users to_user ON to_user.id = fr.to_user_id
+		WHERE fr.to_user_id = ?
+		ORDER BY fr.id DESC
 	`
 	if err := r.db.SelectContext(ctx, &items, query, userID); err != nil {
 		return nil, err
